@@ -1,0 +1,13 @@
+{
+  "name": "boo-autoswiper-vlm-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gemini-powered auto-swiper extension for boo.world",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.5"
+  }
+}
