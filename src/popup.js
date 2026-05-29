@@ -1,4 +1,11 @@
-const DEFAULTS = { prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 2000 };
+const DEFAULTS = {
+  prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 2000,
+  limitMode: 'continuous', limitValue: 20,
+};
+const KNOWN_MODELS = [
+  'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-pro',
+  'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash',
+];
 const $ = (id) => document.getElementById(id);
 
 async function activeBooTab() {
@@ -6,31 +13,62 @@ async function activeBooTab() {
   return tabs[0];
 }
 
+// The model id actually in effect (dropdown value, or the custom box).
+function effectiveModel() {
+  return $('model').value === 'custom'
+    ? ($('customModel').value.trim() || DEFAULTS.model)
+    : $('model').value;
+}
+
+function syncModelUi() {
+  $('customModel').hidden = $('model').value !== 'custom';
+}
+
+function syncLimitUi() {
+  $('limitValue').hidden = $('limitMode').value === 'continuous';
+}
+
 async function load() {
   const s = await browser.storage.local.get(DEFAULTS);
-  $('prefs').value = s.prefs;
   $('apiKey').value = s.apiKey;
-  $('model').value = s.model;
+  $('prefs').value = s.prefs;
   $('delay').value = s.delay;
+  $('limitMode').value = s.limitMode;
+  $('limitValue').value = s.limitValue;
+  if (KNOWN_MODELS.includes(s.model)) {
+    $('model').value = s.model;
+  } else {
+    $('model').value = 'custom';
+    $('customModel').value = s.model;
+  }
+  syncModelUi();
+  syncLimitUi();
 }
 
 function persist() {
   browser.storage.local.set({
-    prefs: $('prefs').value,
     apiKey: $('apiKey').value,
-    model: $('model').value || DEFAULTS.model,
+    prefs: $('prefs').value,
+    model: effectiveModel(),
     delay: Math.max(1500, parseInt($('delay').value, 10) || DEFAULTS.delay),
+    limitMode: $('limitMode').value,
+    limitValue: Math.max(1, parseInt($('limitValue').value, 10) || DEFAULTS.limitValue),
   });
 }
 
-['prefs', 'apiKey', 'model', 'delay'].forEach((id) =>
+['apiKey', 'prefs', 'delay', 'limitValue', 'customModel'].forEach((id) =>
   $(id).addEventListener('change', persist)
 );
+$('model').addEventListener('change', () => { syncModelUi(); persist(); });
+$('limitMode').addEventListener('change', () => { syncLimitUi(); persist(); });
 
 $('startBtn').addEventListener('click', async () => {
   persist();
   if (!$('apiKey').value) { renderStatus('error', 'Enter your Gemini API key first.'); return; }
   if (!$('prefs').value.trim()) { renderStatus('error', 'Enter your preferences first.'); return; }
+  if ($('limitMode').value !== 'continuous' && !(parseInt($('limitValue').value, 10) > 0)) {
+    renderStatus('error', 'Enter how many swipes / minutes to run.'); return;
+  }
   const tab = await activeBooTab();
   if (!tab || !/https:\/\/boo\.world\/match/.test(tab.url || '')) {
     renderStatus('error', 'Open boo.world/match in this tab first.');
@@ -48,6 +86,11 @@ function renderStatus(kind, text) {
   const el = $('status');
   el.className = 'status ' + (kind || '');
   el.textContent = text;
+}
+
+function setRunningUi(running) {
+  $('startBtn').disabled = !!running;
+  $('startBtn').textContent = running ? '▶ Running…' : '▶ Start';
 }
 
 function renderLog(log = []) {
@@ -71,10 +114,11 @@ function renderLog(log = []) {
 }
 
 async function refresh() {
-  const { status, statusDetail, log } = await browser.storage.local.get(
-    { status: 'idle', statusDetail: '', log: [] }
+  const { status, statusDetail, log, running } = await browser.storage.local.get(
+    { status: 'idle', statusDetail: '', log: [], running: false }
   );
   renderStatus(status, statusDetail || status);
+  setRunningUi(running);
   renderLog(log);
 }
 

@@ -41,16 +41,30 @@ This generates two ready-to-load folders:
 
 ## Setup & Usage
 
-1. Open https://boo.world/match and log in.
-2. Click the extension icon to open the popup.
-3. Expand **Settings** and paste your **Gemini API key**. Optionally change the
-   **model** (default `gemini-3.1-flash-lite`) or **min swipe delay** (default 2000ms;
-   keep it ≥ ~1500ms so swipes don't outrun the card animation).
-4. In **Your preferences**, describe what you want, e.g.
+The popup is identical in Chrome and Firefox. Top to bottom:
+
+1. Open https://boo.world/match and log in, then click the extension icon.
+2. **Gemini API key** — paste your key (the "Get a key" link opens
+   https://aistudio.google.com/apikey). Stored locally on your machine only.
+3. **Gemini model** — pick from the dropdown of current vision-capable models:
+   - `gemini-3.5-flash` — most capable
+   - `gemini-3.1-flash-lite` — fast & cheap (**default**)
+   - `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`
+   - **Custom…** — type any other model id (e.g. a new release). See the
+     [official model list](https://ai.google.dev/gemini-api/docs/models).
+4. **Your preferences** — describe what you want, e.g.
    *"I like creative, kind people aged 20–28 who love dogs and gaming. Pass on smokers."*
-5. Click **Start**. The extension decides + swipes each profile, waits for the next
-   card, and continues until you click **Stop**, the stack is empty, or a fatal error.
-6. **Recent decisions** shows each call: ❤️ liked / ✖️ passed, the name, and Gemini's reason.
+5. **Run** — choose how long to go:
+   - *Until I press Stop* (continuous)
+   - *Stop after N swipes*
+   - *Stop after N minutes*
+6. **Min swipe delay** — default 2000ms; keep it ≥ ~1500ms so swipes don't outrun the
+   card animation.
+7. Click **▶ Start**. The button shows **Running…** while active. The extension decides
+   + swipes each profile, waits for the next card, and continues until the limit is
+   reached, you click **■ Stop**, the stack is empty, or a fatal error.
+8. **Recent decisions** shows each call: ❤️ liked / ✖️ passed, the name, and Gemini's
+   reason. In swipe-limit mode the status line shows progress (e.g. `(3/20)`).
 
 ## How it handles errors
 
