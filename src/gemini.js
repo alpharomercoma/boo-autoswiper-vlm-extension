@@ -57,6 +57,16 @@ export function backoffDelay(attempt, retryAfterMs) {
   return Math.min(BASE_MS * 2 ** attempt, CAP_MS);
 }
 
+// Pull token usage from a generateContent response (zeros if missing).
+export function extractUsage(resp) {
+  const u = (resp && resp.usageMetadata) || {};
+  return {
+    prompt: u.promptTokenCount || 0,
+    candidates: u.candidatesTokenCount || 0,
+    total: u.totalTokenCount || 0,
+  };
+}
+
 export function classifyStatus(status) {
   if (status === 429) return 'rate_limit';
   if (status === 401 || status === 403) return 'auth';

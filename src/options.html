@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Boo Auto-Swiper — Settings & Analytics</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Boo Auto-Swiper</h1>
+      <p class="muted">Settings &amp; analytics. Changes save automatically.</p>
+    </header>
+
+    <section class="card">
+      <h2>Settings</h2>
+
+      <label for="apiKey">Gemini API key
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a key</a>
+      </label>
+      <input id="apiKey" type="password" placeholder="AIza…">
+
+      <label for="model">Gemini model</label>
+      <select id="model">
+        <option value="gemini-3.5-flash">Gemini 3.5 Flash — most capable</option>
+        <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite — fast &amp; cheap (default)</option>
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option>
+        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+        <option value="custom">Custom…</option>
+      </select>
+      <input id="customModel" type="text" placeholder="custom model id, e.g. gemini-3.1-pro" hidden>
+
+      <label for="prefs">Your preferences</label>
+      <textarea id="prefs" rows="4" placeholder="e.g. I like creative, kind people aged 20-28 who love dogs and gaming. Pass on smokers."></textarea>
+
+      <div class="grid2">
+        <div>
+          <label for="limitMode">Run</label>
+          <select id="limitMode">
+            <option value="continuous">Until I press Stop</option>
+            <option value="swipes">Stop after N swipes</option>
+            <option value="minutes">Stop after N minutes</option>
+          </select>
+        </div>
+        <div>
+          <label for="limitValue">Limit</label>
+          <input id="limitValue" type="number" min="1" step="1" value="20">
+        </div>
+      </div>
+
+      <label for="delay">Min swipe delay (ms)</label>
+      <input id="delay" type="number" min="1500" step="500">
+
+      <p class="muted small">Open <b>boo.world/match</b> and use the floating panel on the page to Start/Stop.</p>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>Analytics</h2>
+        <button id="resetBtn" class="danger">Reset analytics</button>
+      </div>
+
+      <div class="stat-cards">
+        <div class="stat"><div class="v" id="s-swipes">0</div><div class="l">Swipes</div></div>
+        <div class="stat"><div class="v like" id="s-likes">0</div><div class="l">Likes</div></div>
+        <div class="stat"><div class="v" id="s-passes">0</div><div class="l">Passes</div></div>
+        <div class="stat"><div class="v" id="s-rate">0%</div><div class="l">Like rate</div></div>
+      </div>
+
+      <div class="grid2 mt">
+        <div class="mini">
+          <h3>Token usage</h3>
+          <table id="tokens"></table>
+        </div>
+        <div class="mini">
+          <h3>Errors</h3>
+          <table id="errors"></table>
+        </div>
+      </div>
+
+      <h3 class="mt">Your type — liked vs passed</h3>
+      <div id="breakdowns" class="breakdowns"></div>
+
+      <h3 class="mt">Recent sessions</h3>
+      <table id="sessions" class="wide"></table>
+
+      <h3 class="mt">Recent decisions</h3>
+      <ul id="log"></ul>
+    </section>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

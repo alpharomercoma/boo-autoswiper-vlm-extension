@@ -1,5 +1,5 @@
 import './browser-polyfill.js';
-import { buildRequestBody, parseDecision, backoffDelay, classifyStatus } from './gemini.js';
+import { buildRequestBody, parseDecision, backoffDelay, classifyStatus, extractUsage } from './gemini.js';
 
 const ENDPOINT = (model) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -56,7 +56,9 @@ async function decide({ prefs, profile, model, apiKey }) {
     if (resp.ok) {
       try {
         const json = await resp.json();
-        return parseDecision(json);
+        const decision = parseDecision(json);
+        return { ...decision, usage: extractUsage(json), imageCount: images.length,
+          requestedImages: (profile.imageUrls || []).length };
       } catch (e) {
         return { error: true, kind: 'parse', message: e.message };
       }
@@ -87,4 +89,13 @@ browser.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === 'decide') {
     return decide(msg.payload); // returning a Promise replies asynchronously
   }
+  if (msg && msg.type === 'openOptions') {
+    browser.runtime.openOptionsPage();
+    return Promise.resolve({ ok: true });
+  }
 });
+
+// Toolbar icon opens the settings/dashboard page (no popup).
+if (browser.action && browser.action.onClicked) {
+  browser.action.onClicked.addListener(() => browser.runtime.openOptionsPage());
+}

@@ -13,7 +13,8 @@
   "content_scripts": [
     { "matches": ["https://boo.world/match*"], "js": ["content.js"], "run_at": "document_idle" }
   ],
-  "action": { "default_popup": "popup.html", "default_icon": "icons/icon.png" },
+  "action": { "default_icon": "icons/icon.png", "default_title": "Boo Auto-Swiper — settings" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
   "icons": { "128": "icons/icon.png" },
   "browser_specific_settings": { "gecko": { "id": "boo-autoswiper@local", "strict_min_version": "121.0" } }
 }

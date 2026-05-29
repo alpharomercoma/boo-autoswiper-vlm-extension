@@ -1,11 +1,22 @@
 import './browser-polyfill.js';
 import { scrapeProfile, hasProfileCard } from './scraper.js';
 import { SELECTORS } from './selectors.js';
+import { emptyStats, recordDecision, recordError } from './stats.js';
+import { mountWidget, renderWidget } from './widget.js';
 
 const DEFAULTS = {
-  running: false, prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 2000,
-  limitMode: 'continuous', limitValue: 20, swipeCount: 0, runDeadline: null,
+  // settings
+  prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 2000,
+  limitMode: 'continuous', limitValue: 20,
+  // runtime / session state
+  running: false, runOwner: null, swipeCount: 0, runDeadline: null,
+  sessionStart: null, sessionLikes: 0, sessionPasses: 0,
+  status: 'idle', statusDetail: '',
 };
+
+const MAX_SESSIONS = 100;
+// Unique per page instance — used as a lock so only one tab drives the loop.
+const INSTANCE = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now() + Math.random());
 let loopActive = false;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,17 +33,13 @@ async function setStatus(status, detail = '') {
 async function appendLog(entry) {
   const { log = [] } = await browser.storage.local.get({ log: [] });
   log.unshift(entry);
-  await browser.storage.local.set({ log: log.slice(0, 50) });
+  await browser.storage.local.set({ log: log.slice(0, 200) });
 }
 
-// Wait until the visible card changes (new name or new first image) or timeout.
-async function waitForNextCard(prevKey, timeoutMs = 8000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    await sleep(300);
-    if (cardKey() !== prevKey) return true;
-  }
-  return false;
+async function updateStats(fn) {
+  const { stats } = await browser.storage.local.get({ stats: null });
+  const next = fn(stats || emptyStats());
+  await browser.storage.local.set({ stats: next });
 }
 
 function cardKey() {
@@ -48,29 +55,70 @@ function click(selector) {
   return true;
 }
 
+async function waitForNextCard(prevKey, timeoutMs = 8000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    await sleep(300);
+    if (cardKey() !== prevKey) return true;
+  }
+  return false;
+}
+
+// Close out the current run: archive the session into stats, clear running.
+async function finalize(reason) {
+  const s = await getSettings();
+  if (s.sessionStart) {
+    await updateStats((stats) => {
+      stats.sessions = stats.sessions || [];
+      stats.sessions.unshift({
+        start: s.sessionStart, end: Date.now(), durationMs: Date.now() - s.sessionStart,
+        likes: s.sessionLikes, passes: s.sessionPasses, model: s.model, stopReason: reason,
+      });
+      stats.sessions = stats.sessions.slice(0, MAX_SESSIONS);
+      return stats;
+    });
+  }
+  await browser.storage.local.set({ running: false, runOwner: null, sessionStart: null });
+}
+
+async function start() {
+  const s = await getSettings();
+  const runDeadline = s.limitMode === 'minutes' ? Date.now() + s.limitValue * 60000 : null;
+  await browser.storage.local.set({
+    running: true, runOwner: INSTANCE, swipeCount: 0,
+    sessionStart: Date.now(), sessionLikes: 0, sessionPasses: 0, runDeadline,
+    status: 'running', statusDetail: 'Starting…',
+  });
+  runLoop();
+}
+
+async function stop(reason = 'user') {
+  await finalize(reason);
+}
+
 async function runLoop() {
   if (loopActive) return;
   loopActive = true;
   try {
     while (true) {
-      const settings = await getSettings();
-      if (!settings.running) break;
+      const s = await getSettings();
+      if (!s.running || s.runOwner !== INSTANCE) break;
 
-      // Enforce the run limit ("go only for how long").
-      if (settings.limitMode === 'swipes' && settings.swipeCount >= settings.limitValue) {
-        await setStatus('idle', `Done — reached ${settings.limitValue} swipes.`);
-        await stop();
+      // Run limit ("go only for how long").
+      if (s.limitMode === 'swipes' && s.swipeCount >= s.limitValue) {
+        await setStatus('idle', `Done — reached ${s.limitValue} swipes.`);
+        await stop('limit_swipes');
         break;
       }
-      if (settings.limitMode === 'minutes' && settings.runDeadline && Date.now() >= settings.runDeadline) {
-        await setStatus('idle', `Done — ${settings.limitValue} minute(s) elapsed.`);
-        await stop();
+      if (s.limitMode === 'minutes' && s.runDeadline && Date.now() >= s.runDeadline) {
+        await setStatus('idle', `Done — ${s.limitValue} minute(s) elapsed.`);
+        await stop('limit_minutes');
         break;
       }
 
       if (!hasProfileCard(document)) {
         await setStatus('idle', 'No more profiles found.');
-        await stop();
+        await stop('no_more');
         break;
       }
 
@@ -78,16 +126,16 @@ async function runLoop() {
       const profile = scrapeProfile(document);
       const result = await browser.runtime.sendMessage({
         type: 'decide',
-        payload: { prefs: settings.prefs, profile, model: settings.model, apiKey: settings.apiKey },
+        payload: { prefs: s.prefs, profile, model: s.model, apiKey: s.apiKey },
       });
 
       if (result && result.error) {
+        await updateStats((stats) => recordError(stats, result.kind));
         if (result.kind === 'auth' || result.kind === 'bad_request' || result.kind === 'parse') {
           await setStatus('error', result.message);
-          await stop();
+          await stop('error:' + result.kind);
           break;
         }
-        // rate_limit / server / network → pause + backoff, then retry SAME card.
         const wait = result.retryAfterMs || 5000;
         await setStatus('paused', `${result.message} Retrying in ${Math.round(wait / 1000)}s…`);
         await sleep(wait);
@@ -98,23 +146,30 @@ async function runLoop() {
       const selector = result.decision === 'right' ? SELECTORS.loveButton : SELECTORS.passButton;
       const clicked = click(selector);
       await appendLog({
-        name: profile.name, decision: result.decision, reason: result.reason,
-        ok: clicked, t: new Date().toISOString(),
+        t: new Date().toISOString(), name: profile.name,
+        decision: result.decision, reason: result.reason, model: s.model,
       });
 
       if (!clicked) {
         await setStatus('error', `Could not find the ${result.decision} button.`);
-        await stop();
+        await stop('error:no_button');
         break;
       }
 
-      const count = (settings.swipeCount || 0) + 1;
-      await browser.storage.local.set({ swipeCount: count });
-      const progress = settings.limitMode === 'swipes' ? ` (${count}/${settings.limitValue})` : '';
-      await setStatus('running',
-        `${result.decision === 'right' ? '❤️ Liked' : '✖️ Passed'} ${profile.name || ''}${progress}`);
+      await updateStats((stats) =>
+        recordDecision(stats, { decision: result.decision, profile, usage: result.usage })
+      );
 
-      await sleep(settings.delay);
+      const swipeCount = (s.swipeCount || 0) + 1;
+      const sessionLikes = (s.sessionLikes || 0) + (result.decision === 'right' ? 1 : 0);
+      const sessionPasses = (s.sessionPasses || 0) + (result.decision === 'left' ? 1 : 0);
+      await browser.storage.local.set({ swipeCount, sessionLikes, sessionPasses });
+
+      const progress = s.limitMode === 'swipes' ? ` (${swipeCount}/${s.limitValue})` : '';
+      await setStatus('running',
+        `${result.decision === 'right' ? 'Liked' : 'Passed'} ${profile.name || ''}${progress}`);
+
+      await sleep(s.delay);
       await waitForNextCard(prevKey);
     }
   } finally {
@@ -122,23 +177,36 @@ async function runLoop() {
   }
 }
 
-async function start() {
+// ---- Widget wiring ----
+
+async function onToggle() {
+  const { running } = await browser.storage.local.get({ running: false });
+  if (running) await stop('user');
+  else await start();
+}
+
+function openSettings() {
+  browser.runtime.sendMessage({ type: 'openOptions' });
+}
+
+async function renderFromStorage() {
   const s = await getSettings();
-  const runDeadline =
-    s.limitMode === 'minutes' ? Date.now() + s.limitValue * 60000 : null;
-  // Reset progress for a fresh run and arm any time limit.
-  await browser.storage.local.set({ running: true, swipeCount: 0, runDeadline });
-  runLoop();
+  const { stats } = await browser.storage.local.get({ stats: null });
+  renderWidget({
+    running: s.running,
+    status: s.status, statusDetail: s.statusDetail,
+    sessionLikes: s.sessionLikes, sessionPasses: s.sessionPasses,
+    lifetime: (stats && stats.lifetime) || { likes: 0, passes: 0 },
+  });
 }
 
-async function stop() {
-  await browser.storage.local.set({ running: false });
-}
+mountWidget({ onToggle, onOpenSettings: openSettings });
+browser.storage.onChanged.addListener(renderFromStorage);
+renderFromStorage();
 
-browser.runtime.onMessage.addListener((msg) => {
-  if (msg?.type === 'start') { start(); return Promise.resolve({ ok: true }); }
-  if (msg?.type === 'stop') { stop(); return Promise.resolve({ ok: true }); }
+// If a run was active (e.g. page reloaded), reclaim ownership and resume.
+getSettings().then((s) => {
+  if (s.running) {
+    browser.storage.local.set({ runOwner: INSTANCE }).then(runLoop);
+  }
 });
-
-// Resume automatically if the page reloads mid-run.
-getSettings().then((s) => { if (s.running) runLoop(); });

@@ -5,6 +5,7 @@ import {
   parseDecision,
   backoffDelay,
   classifyStatus,
+  extractUsage,
   DECISION_SCHEMA,
 } from '../src/gemini.js';
 
@@ -56,6 +57,15 @@ test('backoffDelay grows exponentially and caps at 60s', () => {
   assert.equal(backoffDelay(1, null), 10000);
   assert.equal(backoffDelay(2, null), 20000);
   assert.equal(backoffDelay(10, null), 60000);
+});
+
+test('extractUsage pulls token counts from usageMetadata', () => {
+  const resp = { usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 4, totalTokenCount: 14 } };
+  assert.deepEqual(extractUsage(resp), { prompt: 10, candidates: 4, total: 14 });
+});
+
+test('extractUsage defaults to zeros when absent', () => {
+  assert.deepEqual(extractUsage({}), { prompt: 0, candidates: 0, total: 0 });
 });
 
 test('classifyStatus maps HTTP statuses to error kinds', () => {

@@ -50,14 +50,14 @@ function buildTarget(name, manifestFile) {
 
   const polyfill = fs.readFileSync(path.join(SRC, 'browser-polyfill.js'), 'utf8');
 
-  // Bundle the two entrypoints (polyfill prepended once; its import line is
+  // Bundle the script entrypoints (polyfill prepended once; its import line is
   // stripped inside bundle() and it is never walked as a chunk).
-  for (const entry of ['background.js', 'content.js']) {
+  for (const entry of ['background.js', 'content.js', 'options.js']) {
     fs.writeFileSync(path.join(outDir, entry), `${polyfill}\n\n${bundle(entry)}`);
   }
 
-  // Static assets.
-  for (const f of ['popup.html', 'popup.css', 'popup.js', 'browser-polyfill.js']) {
+  // Static assets (the settings/dashboard page; options.js is bundled above).
+  for (const f of ['options.html', 'options.css']) {
     fs.copyFileSync(path.join(SRC, f), path.join(outDir, f));
   }
   fs.copyFileSync(path.join(SRC, 'icons', 'icon.png'), path.join(outDir, 'icons', 'icon.png'));

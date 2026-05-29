@@ -41,30 +41,56 @@ This generates two ready-to-load folders:
 
 ## Setup & Usage
 
-The popup is identical in Chrome and Firefox. Top to bottom:
+The extension has two surfaces, identical in Chrome and Firefox:
 
-1. Open https://boo.world/match and log in, then click the extension icon.
-2. **Gemini API key** — paste your key (the "Get a key" link opens
-   https://aistudio.google.com/apikey). Stored locally on your machine only.
-3. **Gemini model** — pick from the dropdown of current vision-capable models:
-   - `gemini-3.5-flash` — most capable
-   - `gemini-3.1-flash-lite` — fast & cheap (**default**)
-   - `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`
-   - **Custom…** — type any other model id (e.g. a new release). See the
-     [official model list](https://ai.google.dev/gemini-api/docs/models).
-4. **Your preferences** — describe what you want, e.g.
-   *"I like creative, kind people aged 20–28 who love dogs and gaming. Pass on smokers."*
-5. **Run** — choose how long to go:
-   - *Until I press Stop* (continuous)
-   - *Stop after N swipes*
-   - *Stop after N minutes*
-6. **Min swipe delay** — default 2000ms; keep it ≥ ~1500ms so swipes don't outrun the
-   card animation.
-7. Click **▶ Start**. The button shows **Running…** while active. The extension decides
-   + swipes each profile, waits for the next card, and continues until the limit is
-   reached, you click **■ Stop**, the stack is empty, or a fatal error.
-8. **Recent decisions** shows each call: ❤️ liked / ✖️ passed, the name, and Gemini's
-   reason. In swipe-limit mode the status line shows progress (e.g. `(3/20)`).
+- **Settings & Analytics page** — click the toolbar icon to open it in a tab. This is
+  where you configure everything and review your stats.
+- **Floating panel** — a small controller injected onto `boo.world/match` (bottom-right)
+  with Start/Stop and live like/pass counters. This is what you use while swiping.
+
+### 1. Configure (toolbar icon → Settings)
+
+- **Gemini API key** — paste your key (the "Get a key" link opens
+  https://aistudio.google.com/apikey). Stored locally on your machine only.
+- **Gemini model** — pick from the dropdown of current vision-capable models:
+  - `gemini-3.5-flash` — most capable
+  - `gemini-3.1-flash-lite` — fast & cheap (**default**)
+  - `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`
+  - **Custom…** — type any other model id. See the
+    [official model list](https://ai.google.dev/gemini-api/docs/models).
+- **Your preferences** — e.g. *"I like creative, kind people aged 20–28 who love dogs
+  and gaming. Pass on smokers."*
+- **Run** — *Until I press Stop* / *Stop after N swipes* / *Stop after N minutes*.
+- **Min swipe delay** — default 2000ms; keep it ≥ ~1500ms so swipes don't outrun the
+  card animation.
+
+Settings save automatically.
+
+### 2. Run (floating panel on boo.world/match)
+
+Open https://boo.world/match and log in. Use the floating panel:
+
+- **Start / Stop** toggle. The status dot turns green while running.
+- Live **Likes** / **Passes** counters for the current session, plus a lifetime line.
+- ⚙ opens the Settings page; ▾ collapses the panel.
+
+The loop decides + swipes each profile, waits for the next card, and stops when the
+limit is reached, you press Stop, the stack is empty, or a fatal error occurs. State is
+persisted, so it survives page reloads and is shared across tabs (only one tab drives
+the loop at a time).
+
+### 3. Analyze (Settings & Analytics page)
+
+Everything is persisted site-wide so you can review it any time:
+
+- **Lifetime**: swipes, likes, passes, like-rate.
+- **Token usage**: prompt / candidate / total tokens and API call count (for cost).
+- **Errors**: rate limits, auth, parse, image-fetch failures.
+- **Your type — liked vs passed**: top MBTI, interests, zodiac, age bucket, gender, and
+  location for the profiles you liked vs passed.
+- **Recent sessions**: start time, duration, model, counts, and why each run stopped.
+- **Recent decisions**: per-profile decision, reason, model, timestamp.
+- **Reset analytics** clears all of the above.
 
 ## How it handles errors
 
@@ -93,6 +119,12 @@ Covers the profile scraper and the Gemini request builder / response parser / ba
 ## Project layout
 
 - `src/` — single source of truth (shared by both browsers)
+  - `content.js` — automation engine + mounts the floating panel
+  - `widget.js` — the in-page floating controller (Shadow DOM)
+  - `options.html/.css/.js` — settings + analytics dashboard
+  - `background.js` — image fetch, Gemini call, backoff, opens settings
+  - `scraper.js` / `gemini.js` / `stats.js` — pure, unit-tested logic
+  - `selectors.js` — all DOM selectors (edit here if Boo's markup changes)
 - `build.js` — inlines imports and writes `dist/chrome` + `dist/firefox`
 - `test/` — `node:test` unit tests + an HTML fixture
-- `docs/superpowers/` — design spec and implementation plan
+- `docs/superpowers/` — design spec, redesign addendum, and implementation plan
