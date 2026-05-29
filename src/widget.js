@@ -4,14 +4,14 @@
 const CSS = `
 :host { all: initial; }
 .aw-card {
-  position: fixed; bottom: 16px; right: 16px; width: 224px;
+  position: fixed; bottom: 16px; left: 16px; width: 224px;
   background: #0f172a; color: #e2e8f0;
   font: 13px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
   border: 1px solid #1e293b; border-radius: 12px;
   box-shadow: 0 8px 30px rgba(0,0,0,.35);
   z-index: 2147483647; overflow: hidden; user-select: none;
 }
-.aw-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+.aw-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; cursor: move; }
 .aw-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12px; letter-spacing: .02em; }
 .aw-dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; transition: background .2s, box-shadow .2s; }
 .aw-card.aw-on .aw-dot { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.2); }
@@ -81,7 +81,56 @@ export function mountWidget({ onToggle, onOpenSettings }) {
   root.querySelector('.aw-collapse').addEventListener('click', () =>
     els.card.classList.toggle('aw-collapsed')
   );
+
+  makeDraggable(els.card, root.querySelector('.aw-head'));
+  restorePosition(els.card);
   return els;
+}
+
+// Drag by the header; clamp to the viewport; persist the position.
+function makeDraggable(card, handle) {
+  let dragging = false, startX = 0, startY = 0, baseLeft = 0, baseTop = 0;
+
+  handle.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.aw-icon')) return; // let the buttons work
+    const rect = card.getBoundingClientRect();
+    baseLeft = rect.left; baseTop = rect.top;
+    startX = e.clientX; startY = e.clientY;
+    card.style.left = baseLeft + 'px';
+    card.style.top = baseTop + 'px';
+    card.style.right = 'auto';
+    card.style.bottom = 'auto';
+    dragging = true;
+    e.preventDefault();
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const left = clamp(baseLeft + (e.clientX - startX), 0, window.innerWidth - card.offsetWidth);
+    const top = clamp(baseTop + (e.clientY - startY), 0, window.innerHeight - card.offsetHeight);
+    card.style.left = left + 'px';
+    card.style.top = top + 'px';
+  }, true);
+
+  window.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    browser.storage.local.set({
+      widgetPos: { left: parseInt(card.style.left, 10), top: parseInt(card.style.top, 10) },
+    });
+  }, true);
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+function restorePosition(card) {
+  browser.storage.local.get({ widgetPos: null }).then(({ widgetPos }) => {
+    if (!widgetPos) return;
+    card.style.left = clamp(widgetPos.left, 0, window.innerWidth - 60) + 'px';
+    card.style.top = clamp(widgetPos.top, 0, window.innerHeight - 40) + 'px';
+    card.style.right = 'auto';
+    card.style.bottom = 'auto';
+  });
 }
 
 export function renderWidget(state) {

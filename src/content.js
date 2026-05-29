@@ -6,7 +6,7 @@ import { mountWidget, renderWidget } from './widget.js';
 
 const DEFAULTS = {
   // settings
-  prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 2000,
+  prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 800,
   limitMode: 'continuous', limitValue: 20,
   // runtime / session state
   running: false, runOwner: null, swipeCount: 0, runDeadline: null,
@@ -42,9 +42,19 @@ async function updateStats(fn) {
   await browser.storage.local.set({ stats: next });
 }
 
+function isVisible(el) {
+  if (!el || el.offsetParent === null) return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && 
+         rect.right > 0 && rect.bottom > 0 && 
+         rect.left < window.innerWidth && rect.top < window.innerHeight;
+}
+
 function cardKey() {
-  const name = document.querySelector(SELECTORS.name)?.textContent || '';
-  const img = document.querySelector(SELECTORS.imageUrl)?.getAttribute('src') || '';
+  const nameEl = Array.from(document.querySelectorAll(SELECTORS.name)).find(isVisible);
+  const name = nameEl?.textContent || '';
+  const imgEl = Array.from(document.querySelectorAll(SELECTORS.imageUrl)).find(isVisible);
+  const img = imgEl?.getAttribute('src') || '';
   return name + '|' + img;
 }
 
@@ -58,7 +68,7 @@ function click(selector) {
 async function waitForNextCard(prevKey, timeoutMs = 8000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    await sleep(300);
+    await sleep(50);
     if (cardKey() !== prevKey) return true;
   }
   return false;
@@ -169,8 +179,10 @@ async function runLoop() {
       await setStatus('running',
         `${result.decision === 'right' ? 'Liked' : 'Passed'} ${profile.name || ''}${progress}`);
 
-      await sleep(s.delay);
+      // Wait for the card to actually transition first, then a short politeness
+      // gap — don't burn the full delay before even checking for the next card.
       await waitForNextCard(prevKey);
+      if (s.delay) await sleep(s.delay);
     }
   } finally {
     loopActive = false;

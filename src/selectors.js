@@ -19,8 +19,19 @@ export const SELECTORS = {
 };
 
 // Helper: find the value <p> that immediately follows a small icon <img>.
-export function valueAfterIcon(doc, iconSelector) {
-  const icon = doc.querySelector(iconSelector);
+export function valueAfterIcon(doc, iconSelector, onlyVisible = false) {
+  const isVisible = (el) => {
+    if (!el || el.offsetParent === null) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && 
+           rect.right > 0 && rect.bottom > 0 && 
+           rect.left < window.innerWidth && rect.top < window.innerHeight;
+  };
+  
+  const icons = Array.from(doc.querySelectorAll(iconSelector));
+  const icon = onlyVisible
+    ? icons.find(isVisible)
+    : icons[0];
   if (!icon) return null;
   const sib = icon.nextElementSibling;
   return sib ? sib.textContent.trim() : null;

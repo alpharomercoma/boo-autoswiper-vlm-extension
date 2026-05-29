@@ -2,7 +2,7 @@ import './browser-polyfill.js';
 import { emptyStats, likeRate, topEntries } from './stats.js';
 
 const DEFAULTS = {
-  prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 2000,
+  prefs: '', apiKey: '', model: 'gemini-3.1-flash-lite', delay: 800,
   limitMode: 'continuous', limitValue: 20,
 };
 const KNOWN_MODELS = [
@@ -51,7 +51,7 @@ function persistSettings() {
     apiKey: $('apiKey').value,
     prefs: $('prefs').value,
     model: effectiveModel(),
-    delay: Math.max(1500, parseInt($('delay').value, 10) || DEFAULTS.delay),
+    delay: Math.max(200, parseInt($('delay').value, 10) || DEFAULTS.delay),
     limitMode: $('limitMode').value,
     limitValue: Math.max(1, parseInt($('limitValue').value, 10) || DEFAULTS.limitValue),
   });

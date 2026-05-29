@@ -5,20 +5,45 @@ const ENDPOINT = (model) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 const MAX_SERVER_RETRIES = 3;
+const MAX_IMAGES = 3;        // cap photos per profile
+const MAX_IMAGE_DIM = 384;   // downscale longest side to this many px
+const IMAGE_QUALITY = 0.6;   // jpeg re-encode quality
+
+async function blobToBase64(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < buf.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+// Downscale to MAX_IMAGE_DIM and re-encode as JPEG — slashes vision tokens and
+// upload/processing latency. Falls back to the original bytes if canvas APIs
+// are unavailable.
+async function downscale(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const scale = Math.min(1, MAX_IMAGE_DIM / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = new OffscreenCanvas(w, h);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    bmp.close && bmp.close();
+    const out = await canvas.convertToBlob({ type: 'image/jpeg', quality: IMAGE_QUALITY });
+    return { mimeType: 'image/jpeg', data: await blobToBase64(out) };
+  } catch {
+    return { mimeType: blob.type || 'image/jpeg', data: await blobToBase64(blob) };
+  }
+}
 
 // Fetch an image and return { mimeType, data(base64) }, or null on failure.
 async function fetchImageAsBase64(url) {
   try {
     const resp = await fetch(url);
     if (!resp.ok) return null;
-    const mimeType = resp.headers.get('content-type') || 'image/webp';
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    let binary = '';
-    const chunk = 0x8000;
-    for (let i = 0; i < buf.length; i += chunk) {
-      binary += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
-    }
-    return { mimeType, data: btoa(binary) };
+    return await downscale(await resp.blob());
   } catch {
     return null;
   }
@@ -28,9 +53,8 @@ async function fetchImageAsBase64(url) {
 async function decide({ prefs, profile, model, apiKey }) {
   if (!apiKey) return { error: true, kind: 'auth', message: 'No API key set.' };
 
-  const images = (
-    await Promise.all((profile.imageUrls || []).map(fetchImageAsBase64))
-  ).filter(Boolean);
+  const urls = (profile.imageUrls || []).slice(0, MAX_IMAGES);
+  const images = (await Promise.all(urls.map(fetchImageAsBase64))).filter(Boolean);
 
   const body = buildRequestBody({ prefs, profile, images });
 

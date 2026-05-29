@@ -13,8 +13,8 @@ export function buildRequestBody({ prefs, profile, images }) {
     `You are screening dating-app profiles for a user.\n` +
     `The user's preferences:\n${prefs}\n\n` +
     `Decide "right" to LIKE this profile or "left" to PASS, based on the photos ` +
-    `and the profile details below. Be decisive.\n\n` +
-    `Profile details (JSON):\n${JSON.stringify(profile, null, 2)}`;
+    `and the profile details below. Be decisive. Keep "reason" to at most 10 words.\n\n` +
+    `Profile details (JSON):\n${JSON.stringify(profile)}`;
 
   const parts = [{ text: instruction }];
   for (const img of images) {
@@ -26,6 +26,7 @@ export function buildRequestBody({ prefs, profile, images }) {
     generationConfig: {
       responseMimeType: 'application/json',
       responseSchema: DECISION_SCHEMA,
+      maxOutputTokens: 150,
     },
   };
 }
