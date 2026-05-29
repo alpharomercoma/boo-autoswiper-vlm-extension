@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Boo Auto-Swiper (Gemini)",
+  "version": "0.1.0",
+  "description": "Auto-swipe on boo.world using Gemini to match your preferences.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://boo.world/*",
+    "https://images.prod.boo.dating/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    { "matches": ["https://boo.world/match*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "action": { "default_popup": "popup.html", "default_icon": "icons/icon.png" },
+  "icons": { "128": "icons/icon.png" },
+  "browser_specific_settings": { "gecko": { "id": "boo-autoswiper@local", "strict_min_version": "121.0" } }
+}
