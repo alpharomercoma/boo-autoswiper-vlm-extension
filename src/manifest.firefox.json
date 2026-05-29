@@ -11,7 +11,7 @@
   ],
   "background": { "scripts": ["background.js"] },
   "content_scripts": [
-    { "matches": ["https://boo.world/match*"], "js": ["content.js"], "run_at": "document_idle" }
+    { "matches": ["https://boo.world/*"], "js": ["content.js"], "run_at": "document_idle" }
   ],
   "action": { "default_icon": "icons/icon.png", "default_title": "Boo Auto-Swiper — settings" },
   "options_ui": { "page": "options.html", "open_in_tab": true },

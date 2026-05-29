@@ -200,13 +200,29 @@ async function renderFromStorage() {
   });
 }
 
-mountWidget({ onToggle, onOpenSettings: openSettings });
-browser.storage.onChanged.addListener(renderFromStorage);
-renderFromStorage();
+function onMatchPage() {
+  return location.pathname.startsWith('/match');
+}
+
+let mounted = false;
+function ensureWidget() {
+  if (mounted || !onMatchPage() || !document.body) return;
+  mountWidget({ onToggle, onOpenSettings: openSettings });
+  mounted = true;
+  renderFromStorage();
+}
+
+browser.storage.onChanged.addListener(() => { if (mounted) renderFromStorage(); });
+
+// Boo is a single-page app: mount now, and keep checking so the panel also
+// appears after in-app navigation into /match (no full page reload fires).
+ensureWidget();
+document.addEventListener('DOMContentLoaded', ensureWidget, { once: true });
+setInterval(ensureWidget, 1000);
 
 // If a run was active (e.g. page reloaded), reclaim ownership and resume.
 getSettings().then((s) => {
-  if (s.running) {
+  if (s.running && onMatchPage()) {
     browser.storage.local.set({ runOwner: INSTANCE }).then(runLoop);
   }
 });
