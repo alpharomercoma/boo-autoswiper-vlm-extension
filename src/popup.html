@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Boo Auto-Swiper</h1>
+
+  <label for="prefs">Your preferences</label>
+  <textarea id="prefs" rows="4" placeholder="e.g. I like creative, kind gamers aged 20-28 who love dogs. Pass on smokers."></textarea>
+
+  <div class="row">
+    <button id="startBtn">Start</button>
+    <button id="stopBtn">Stop</button>
+  </div>
+
+  <div id="status" class="status">Idle</div>
+
+  <details id="settings">
+    <summary>Settings</summary>
+    <label for="apiKey">Gemini API key</label>
+    <input id="apiKey" type="password" placeholder="AIza…">
+    <label for="model">Model</label>
+    <input id="model" type="text">
+    <label for="delay">Min swipe delay (ms)</label>
+    <input id="delay" type="number" min="1500" step="500">
+  </details>
+
+  <h2>Recent decisions</h2>
+  <ul id="log"></ul>
+
+  <script src="browser-polyfill.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
